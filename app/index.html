@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0a0b0c">
+<title>BLACKOUT</title>
+<style>
+:root{color-scheme:dark;font:16px system-ui,sans-serif;color:#ede8dc;background:#0a0b0c;--muted:#b9b3a7;--accent:#efc98a}
+*{box-sizing:border-box}
+body{margin:0;overflow:hidden}
+[hidden]{display:none!important}
+button,input,select{font:inherit;color:inherit}
+button{border:0;background:none;padding:.55rem 0;min-height:40px;cursor:pointer}
+button:disabled{opacity:.42;cursor:default}
+button:hover:not(:disabled),summary:hover{color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:5px;border-radius:.16rem}
+label{display:block;color:var(--muted);font-size:.81rem}
+input:not([type=checkbox]),select{display:block;width:100%;padding:.6rem 0;margin:.2rem 0 .85rem;border:0;border-bottom:1px solid #c7bfa669;background:transparent;border-radius:0}
+input[type=checkbox]{accent-color:var(--accent);margin:0}
+select option{background:#191817}
+h1,h2,h3,p{margin:0}
+h1,h2{font-family:Georgia,serif;font-weight:400}
+h1{font-size:clamp(3.2rem,9vw,7.7rem);line-height:.88;letter-spacing:-.076em}
+h2{font-size:clamp(2.3rem,6.2vw,3.8rem);letter-spacing:-.055em;line-height:1.03}
+h3{font-size:1rem;font-weight:650}
+#world,#screen{position:fixed;inset:0;width:100vw;height:100dvh;display:block}
+#world{pointer-events:none}
+.vignette{position:fixed;inset:0;pointer-events:none;box-shadow:inset 0 0 100px 7px #0005}
+.danger{box-shadow:inset 0 0 120px 40px #7c1223a3}
+.overlay{position:fixed;inset:0;display:grid;align-items:center;justify-items:start;overflow:auto;padding:clamp(1.4rem,7vw,7rem);background:linear-gradient(90deg,#0a0b0cf7,#0a0b0cd6 37%,#0a0b0c55 72%,#0a0b0c35)}
+#lobby,#hud,#end,#touch,#appearance,#creatures,#gameMenu{display:none}
+.panel{width:min(100%,26rem);padding:1rem 0}
+.widepanel{width:min(100%,66rem)}
+.hint{color:var(--muted);font-size:.83rem;line-height:1.5}
+.intro{margin:1.1rem 0 1.45rem;color:var(--muted);line-height:1.4;max-width:31ch}
+.row{display:flex;gap:1.1rem;align-items:center}
+.row input{flex:1;min-width:0;margin:0}
+.check{display:flex;align-items:center;gap:.6rem;min-height:34px}
+.primary{display:inline-block;padding:.65rem 1.4rem;margin:.25rem 0;background:#e3c18d;color:#211b14;font-weight:700;border-radius:99px}
+.primary:hover:not(:disabled){background:#f2d7aa;color:#211b14}
+.actions{display:flex;gap:1rem;flex-wrap:wrap;margin:.48rem 0}
+.menuSecondary{margin-top:1.15rem;color:#d4cabc;font-size:.88rem}
+#code{text-transform:uppercase;letter-spacing:.12em}
+#message{color:#f4ada1;font-size:.84rem;margin:.25rem 0}
+#message:empty,#footer:empty,#alert:empty{display:none}
+summary{cursor:pointer;width:max-content;padding:.55rem 0}
+#publicRooms{max-height:8rem;overflow:auto}
+#publicRooms>div{display:flex;align-items:center;justify-content:space-between;gap:.5rem}
+#publicRooms button{padding:.3rem .4rem}
+.room{font:1.15rem ui-monospace,monospace;letter-spacing:.16em;color:var(--accent);margin:1rem 0 .3rem}
+#players,.rosterPanel ul{list-style:none;padding:0;margin:.75rem 0;display:grid;gap:.4rem}
+#players li{display:flex;justify-content:space-between;gap:.7rem}
+.tag{font-size:.73rem;color:var(--muted)}
+.hud{position:fixed;inset:0;pointer-events:none;display:flex;justify-content:space-between;align-items:flex-start;gap:.7rem;padding:clamp(.85rem,2.4vw,2rem);text-shadow:0 1px 5px #000,0 1px 12px #000}
+.hud button{pointer-events:auto;min-height:34px;padding:.26rem 0;font-size:.82rem;text-shadow:inherit}
+.hud small{color:#eee3ca}
+.hud b{font-size:1.12rem;font-weight:650}
+.hudProgress{display:flex;align-items:baseline;gap:.45rem}
+.hud .right{text-align:right}
+.hud .hint{color:#ddd6c8}
+.rosterPanel{max-width:28vw;font-size:.78rem}
+.rosterPanel:not(:has(li:nth-child(2))){display:none}
+.rosterPanel li{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rosterPanel .down{color:#f7aaa0}
+.rosterPanel .escaped{color:#cee6a9}
+#shadowStatus{position:fixed;left:50%;bottom:calc(50px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:12;display:grid;place-items:center;width:44px;height:44px;background:rgba(4,9,16,.76);border:1px solid #728bac8c;border-radius:50%;color:#e2effc}
+#shadowStatus svg{display:none;width:28px;height:28px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#shadowStatus[data-state="hidden"] [data-icon="hidden"],#shadowStatus[data-state="exposed"] [data-icon="exposed"],#shadowStatus[data-state="seen"] [data-icon="seen"]{display:block}
+#shadowStatus[data-state="hidden"]{color:#b4dbf2;border-color:#74a7c5}
+#shadowStatus[data-state="exposed"]{color:#eee4cb;border-color:#ad9e7e}
+@media (pointer:coarse){#shadowStatus{bottom:calc(112px + env(safe-area-inset-bottom,0px));width:42px;height:42px}}
+#shadowStatus[data-state="seen"]{color:#ff746c;background:rgba(48,8,13,.88);border-color:#f56e68;box-shadow:0 0 10px #eb36365c}
+.crosshair{position:fixed;top:50%;left:50%;width:3px;height:3px;transform:translate(-50%,-50%);background:#f4e9d0b9;border-radius:50%;box-shadow:0 0 4px #000}
+#clock{font-variant-numeric:tabular-nums}
+#alert,#interactPrompt,#footer{text-align:center;position:fixed;left:50%;transform:translateX(-50%);pointer-events:none;text-shadow:0 2px 7px #000,0 1px 14px #000}
+#alert{top:20%;font-size:1rem;color:#ffd1bc;letter-spacing:.09em;white-space:nowrap;font-weight:650}
+#interactPrompt.safeKeyPrompt{top:auto;bottom:20%;}
+#interactPrompt{top:calc(50% + 19px);font-size:.9rem;font-weight:650;color:#fff1ce;white-space:nowrap}
+#footer{bottom:16px;font-size:.8rem;color:var(--muted)}
+#gameMenu{justify-items:center;background:#08090bd9;padding:1rem}
+#gameMenu .panel{padding:1.5rem 0}
+#gameMenu nav{display:grid;justify-items:start;margin-top:1.2rem}
+#gameMenu nav button{font-size:1.08rem}
+#gameMenu p{margin:.75rem 0}
+#gameMenu header,.showhead{display:flex;align-items:center;justify-content:space-between;gap:.9rem;margin-bottom:.85rem}
+#microphoneState{color:var(--accent)}
+kbd{font:inherit;color:var(--accent)}
+dl{display:grid;grid-template-columns:1fr 1fr;gap:.75rem .5rem;margin:1.4rem 0;color:var(--muted);font-size:.88rem}
+dd{margin:0;text-align:right;color:#f2ead9}
+.inventoryGrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(.28rem,1.2vw,.65rem);padding:0;list-style:none;margin:1rem 0}
+.inventoryGrid li{display:grid;place-items:center;aspect-ratio:1;border-radius:.6rem;background:#ded3bb0b;box-shadow:inset 0 0 0 1px #d9cab715}
+.inventoryGrid li.filled{background:#c6a86e1e;box-shadow:inset 0 0 0 1px #e3c58f55}
+.inventoryIcon{color:var(--accent);font-size:clamp(1.05rem,4vw,2.15rem);line-height:1}
+#touch{position:fixed;inset:0;pointer-events:none;touch-action:none}
+#stick{position:absolute;bottom:28px;left:22px;width:132px;height:132px;border:1px solid #e2d7bd60;border-radius:50%;background:#15151465;pointer-events:auto;touch-action:none}
+#nub{position:absolute;inset:45px;width:42px;height:42px;background:#e3d4b080;border-radius:50%;pointer-events:none}
+#look{position:absolute;right:0;top:18%;bottom:0;width:57%;pointer-events:auto;touch-action:none}
+#touchRun,#touchUse,#touchCrouch{position:absolute;bottom:34px;right:20px;pointer-events:auto;touch-action:none;border-radius:50%;width:66px;height:66px;background:#25201ccb}
+#touchUse{right:98px;width:60px;height:60px}
+#touchCrouch.selected{outline:2px solid #d8c5a6;background:#544941;}
+ #touchCrouch{right:20px;bottom:108px;width:66px;height:60px;font-size:12px}
+#touchUse:disabled{visibility:hidden}
+.wardrobe{display:grid;grid-template-columns:1fr 1fr;gap:1.1rem}
+.previewStage{position:relative}
+.previewStage canvas{width:100%;height:min(44vh,360px);object-fit:contain;touch-action:none}
+.modelTag{position:absolute;top:.45rem;left:.45rem;color:var(--accent);font-size:.82rem}
+.presetGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:.2rem}
+.presetGrid canvas{width:100%;height:74px;display:block;object-fit:contain}
+.presetGrid button{font-size:.75rem}
+.styleTabs{display:flex;gap:1.05rem;flex-wrap:wrap;margin:.85rem 0 .25rem}
+.styleGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:.3rem}
+.styleGrid button{padding:.15rem .1rem .5rem;font-size:.75rem}
+.styleGrid canvas{width:100%;height:84px;display:block;object-fit:contain}
+.animRow{display:flex;gap:1.3rem}
+.selected{color:var(--accent);text-decoration:underline;text-underline-offset:5px}
+#creatures{background:radial-gradient(ellipse at 68% 47%,#323839f7,#111517fa 50%,#090c0efc);justify-items:center;padding:4vh 5vw}
+#creatures .widepanel{width:min(100%,75rem)}
+.fieldGuide{display:grid;grid-template-columns:1.1fr 1fr;gap:5%;align-items:center}
+.guideHeading{display:flex;gap:1rem;font-weight:500;font-size:.72rem;letter-spacing:.17em;text-transform:uppercase;color:var(--accent);margin:2rem 0 .7rem}
+.guideList{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.65rem}
+.guideList button{padding:.25rem 0 .5rem;text-align:center;color:var(--muted);font-size:.85rem;border-bottom:1px solid transparent}
+.guideList button[aria-pressed=true]{color:var(--accent);border-color:var(--accent)}
+.guideList button:hover{background:radial-gradient(ellipse,#dcba7620,transparent 70%)}
+.guideList canvas{display:block;margin:auto;width:100%;height:clamp(78px,13vh,145px);object-fit:contain;pointer-events:none}
+.guideModel{text-align:center}
+#specimenCanvas{width:100%;height:clamp(275px,53vh,620px);object-fit:contain;touch-action:none;cursor:grab}
+#specimen{font:normal clamp(2rem,3vw,3.3rem) Georgia,serif}
+#sealTool{color:var(--accent)}
+#creatureNote{margin:.6rem auto;max-width:42ch;min-height:3em}
+@media(max-width:730px){.fieldGuide{display:flex;flex-direction:column-reverse;gap:.5rem}.fieldGuide>div{width:100%}#specimenCanvas{height:32vh;min-height:185px}.guideList canvas{height:85px}.guideHeading{margin:.8rem 0}.guideModel{min-height:0}#creatures{padding:1rem 5vw}}
+@media(max-width:680px){.overlay{background:linear-gradient(90deg,#0a0b0cf5,#0a0b0cb6);padding:1.4rem}.wardrobe{grid-template-columns:1fr}.presetGrid{grid-template-columns:repeat(6,1fr)}.previewStage canvas{height:min(35vh,245px)}.inventoryGrid li{max-height:10vh}}
+@media(max-height:460px){.inventoryGrid{max-width:17rem}.inventoryGrid li{max-height:9vh}.overlay{padding-block:.75rem}#gameMenu .panel{padding-block:.5rem}}
+.inventoryGrid .defenseSlot{border-color:#9bb9a9;background:rgba(77,114,96,.26)}
+#hotbar{position:fixed;bottom:calc(16px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);z-index:14;width:min(94vw,520px);text-align:center;pointer-events:none}
+#hotbarDetail{font-size:12px;color:#f4e8d3;margin-bottom:6px;min-height:17px;text-shadow:0 2px 7px #000}
+#hotbarHint{color:#d4cabb;font-size:11px;letter-spacing:.05em;margin-top:5px}
+#hotbarSlots{margin:0;gap:5px}
+.slotCharges{position:absolute;right:4px;top:4px;background:#101012ba;color:#f2d49e;border:1px solid #ad906b77;min-width:15px;padding:1px 3px;border-radius:4px;font:bold 10px system-ui;line-height:12px}
+.inventoryGrid li.activating{box-shadow:inset 0 0 0 2px #ffe3ad,0 0 11px #efc98a9c}
+
+.inventoryPortrait{width:46px;height:46px;object-fit:contain;filter:drop-shadow(0 1px 2px #0009)}
+#hotbarSlots li button{min-height:76px}
+@media(pointer:coarse){.inventoryPortrait{width:30px;height:30px}#hotbarSlots li button{min-height:58px}}
+.inventoryGrid li{aspect-ratio:auto;min-width:0;position:relative;overflow:hidden;min-height:62px;background:#101014c9;box-shadow:inset 0 0 0 1px #c2b28e68}
+.inventoryGrid li.equipped{background:#533e24df;box-shadow:inset 0 0 0 2px #efc98a,0 0 8px #e8bd6f60}
+.inventoryGrid li button{display:grid;justify-items:center;align-content:center;gap:3px;width:100%;height:100%;min-height:65px;padding:6px 3px;pointer-events:auto}
+.inventoryGrid li small{position:absolute;left:5px;top:4px;font-size:10px;color:#ddd1b8}
+.inventoryGrid .slotName{font-size:10px;line-height:1.1;max-width:100%;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 2px}
+#shadowStatus{bottom:calc(138px + env(safe-area-inset-bottom,0px))}
+#footer{bottom:0;font-size:10px}
+#interactPrompt{max-width:92vw;white-space:normal}
+#touchItemUse{position:absolute;bottom:108px;right:98px;pointer-events:auto;touch-action:none;border-radius:50%;width:60px;height:60px;background:#25201ccb}
+@media(pointer:coarse){#hotbar{bottom:calc(178px + env(safe-area-inset-bottom,0px));width:min(92vw,380px)}#hotbarSlots li{min-height:44px}#hotbarSlots button{min-height:48px}#hotbarHint{display:none}#shadowStatus{bottom:calc(268px + env(safe-area-inset-bottom,0px));width:36px;height:36px}}
+#comparison{text-align:center}
+.compareTools,.modelPair nav{display:flex;gap:.95rem;align-items:center;justify-content:center;flex-wrap:wrap;font-size:.86rem}
+.compareTools label{display:flex;align-items:center;gap:.45rem}.compareTools input{width:auto!important;accent-color:var(--accent);padding:0!important;margin:0!important}
+.modelPair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin:.7rem 0 1.2rem;border-block:1px solid #ffffff24}
+.modelPair section{background:radial-gradient(ellipse,#393f40,#15191a 75%);padding:1rem .5rem}
+.modelPair section+section{border-left:1px solid #ffffff24}
+.modelPair .guideHeading{display:block;margin:0 0 .35rem;font-size:.68rem}
+.modelPair h3{font:normal clamp(1.25rem,3vw,2.4rem) Georgia,serif}
+.modelPair canvas{width:100%;height:clamp(210px,42vh,620px);object-fit:contain;touch-action:none;cursor:grab}
+.modelPair nav{gap:.65rem}.modelPair button{color:var(--muted);font-size:.8rem}
+.modelPair button[aria-pressed=true]{color:var(--accent);border-bottom:1px solid}
+@media(max-width:730px){.modelPair canvas{height:33vh}.modelPair nav{gap:.35rem}.modelPair button{padding:0;min-height:26px}.compareTools{gap:.5rem}#creatures .showhead{flex-wrap:wrap;font-size:.85rem}}
+</style>
+</head>
+<body>
+<canvas id="world" aria-hidden="true"></canvas><canvas id="screen" aria-label="Mansion view"></canvas><div id="shade" class="vignette"></div>
+<div id="menu" class="overlay"><main class="panel">
+  <h1>Blackout</h1><p class="intro">Find the right tools, capture the creatures, and get your team out.</p>
+  <label for="name">Call sign</label><input id="name" maxlength="18" value="Survivor" autocomplete="off">
+  <div class="row"><button class="primary" id="create">Host room</button><label class="check"><input id="publicRoom" type="checkbox"> Public room</label></div>
+  <div class="row menuSecondary"><input id="code" maxlength="8" aria-label="Room code" placeholder="Room code" autocomplete="off" spellcheck="false"><button id="join">Join</button></div>
+  <p id="message" role="status"></p>
+  <details class="menuSecondary"><summary>Public lobbies</summary><div id="publicRooms" class="hint">Looking for rooms…</div><button id="refreshRooms">Refresh</button></details>
+  <nav class="actions menuSecondary" aria-label="Extras"><button id="characterMenu">Survivor</button><button id="creatureMenu">Creatures</button></nav>
+</main></div>
+<div id="lobby" class="overlay"><section class="panel">
+  <h2>Your room</h2><p class="room" id="roomCode"></p><div class="row"><button id="copy">Copy invite link</button><button id="leave">Leave</button></div>
+  <ul id="players"></ul><button class="primary" id="start">Enter mansion</button><p id="lobbyStatus" class="hint"></p>
+</section></div>
+<div id="hud" class="hud">
+  <div><div class="hudProgress"><small>Captured</small><b id="captureCount">0 / —</b></div><div id="objective" class="hint"></div><span id="shadowStatus" hidden role="img" data-state="exposed" aria-label="Exposed" title="Exposed"><svg data-icon="hidden" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path d="m3 3 18 18" stroke-width="2.3"/></svg><svg data-icon="exposed" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg><svg data-icon="seen" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-5 10-5 10 5 10 5-3.5 5-10 5S2 12 2 12Z"/><circle cx="12" cy="12" r="3.2" fill="currentColor"/><path d="M12 1.5v3m-7-1 2 2m12-2-2 2M12 19.5v3m-7-1 2-2m12 2-2-2" stroke-width="1.5"/></svg></span><div class="rosterPanel"><ul id="liveRoster" aria-label="Team"></ul></div></div>
+  <div class="right"><div id="clock" class="hint">00:00</div><span id="lureIndicator" class="hint" hidden>Mimic capture on</span><span id="connection" hidden></span><span id="teamCount" hidden></span><div class="row"><button id="openInventory">Inventory</button><button id="pause">Pause</button></div></div>
+  <div id="hotbar"><div id="hotbarDetail"></div><ul id="hotbarSlots" class="inventoryGrid" aria-label="Five quick inventory slots"></ul><div id="hotbarHint"></div></div>
+  <div class="crosshair" aria-hidden="true"></div>
+</div>
+<div id="alert"></div><div id="interactPrompt" hidden></div><div id="footer"></div>
+<div id="touch"><div id="stick"><div id="nub"></div></div><div id="look" aria-label="Swipe to look"></div><button id="touchRun">Run</button><button id="touchCrouch" aria-pressed="false">Crouch</button><button id="touchUse">Interact</button><button id="touchItemUse">Use item</button></div>
+<div id="gameMenu" class="overlay">
+  <section id="pauseMenu" class="panel" aria-labelledby="pauseTitle" hidden>
+    <h2 id="pauseTitle">Paused</h2><p id="pauseStatus" class="hint"></p>
+    <label for="fovSlider" style="display:flex;justify-content:space-between;align-items:center;margin:12px 0 4px">Field of view <output id="fovValue">90°</output></label><input id="fovSlider" type="range" min="70" max="110" step="1" value="90" style="width:100%;accent-color:#d9c59d;margin:0 0 16px"><nav aria-label="Pause menu"><button id="resume">Resume</button><button id="openControls">Controls</button><button id="openMic">Microphone</button><button id="quit">Leave game</button></nav>
+  </section>
+  <section id="controlsMenu" class="panel" aria-labelledby="controlsTitle" hidden>
+    <header><h2 id="controlsTitle">Controls</h2><button id="controlsBack">Back</button></header>
+    <dl id="desktopControls"><dt>Move</dt><dd><kbd>W A S D</kbd></dd><dt>Look</dt><dd>Mouse</dd><dt>Sprint</dt><dd><kbd>Shift</kbd></dd><dt>Crouch</dt><dd><kbd>C</kbd> (toggle)</dd><dt>Interact · pick up / set down</dt><dd><kbd>E</kbd></dd><dt>Equip item</dt><dd><kbd>1-5 / Scroll</kbd></dd><dt>Use item</dt><dd><kbd>F</kbd></dd><dt>Drop item</dt><dd><kbd>Q</kbd></dd><dt>Throw forward</dt><dd><kbd>G</kbd></dd><dt>Inventory</dt><dd><kbd>I</kbd></dd><dt>Pause</dt><dd><kbd>P</kbd></dd></dl>
+    <dl id="touchControls" hidden><dt>Move</dt><dd>Left stick</dd><dt>Look</dt><dd>Swipe right side</dd><dt>Sprint</dt><dd>Run</dd><dt>Crouch</dt><dd>Tap Crouch to toggle</dd><dt>Interact</dt><dd>Use</dd></dl>
+    <p class="hint">Break sight before hiding. You can still look around from cover. Loud chat can give your position away.</p>
+  </section>
+  <section id="micMenu" class="panel" aria-labelledby="micTitle" hidden>
+    <header><h2 id="micTitle">Microphone</h2><button id="micBack">Back</button></header>
+    <p id="microphoneState" role="status">Off</p><button class="primary" id="voice" type="button" aria-pressed="false">Enable microphone</button>
+    <p class="hint">Proximity voice needs a direct peer connection. Loud speech can draw creatures toward you.</p>
+    <button id="lureConsent" type="button" aria-pressed="false">Allow Mimic capture</button>
+    <p class="hint">Allow the Mimic to replay short clips of your own game chat in this round. Capture only runs while your mic is on. Turning it off clears your clip.</p>
+  </section>
+  <section id="inventoryMenu" class="panel" aria-labelledby="inventoryTitle" hidden>
+    <header><h2 id="inventoryTitle">Inventory</h2><button id="closeInventory">Close</button></header>
+    <p id="inventoryStatus" class="hint"></p><ul id="inventorySlots" class="inventoryGrid" aria-label="Five inventory slots"></ul><button id="dropInventoryItem" type="button">Drop selected item</button>
+  </section>
+</div>
+<div id="end" class="overlay"><section class="panel"><h2 id="ending">Escaped</h2><p class="intro" id="endDetails"></p><div class="row"><button id="again" class="primary">Play again</button><button id="endLeave">Leave</button></div></section></div>
+<div id="appearance" class="overlay"><section class="panel widepanel">
+  <div class="showhead"><h2>Survivor</h2><button id="characterBack">Back</button></div>
+  <div class="wardrobe"><div><div class="previewStage"><span class="modelTag" id="selectedModel"></span><canvas id="modelView" width="450" height="390" aria-label="Animated survivor preview"></canvas></div>
+    <div class="animRow"><button data-motion="0" class="selected">Idle</button><button data-motion="1">Walk</button><button data-motion="2">Run</button></div><p class="hint">Drag to rotate.</p></div>
+    <div><div id="presetGrid" class="presetGrid" aria-label="Survivor presets"></div>
+    <div class="styleTabs" aria-label="Style category"><button data-style="hair">Hair</button><button data-style="shirt">Top</button><button data-style="pants">Pants</button><button data-style="shoes">Shoes</button></div>
+    <div id="styleGrid" class="styleGrid" aria-label="Style previews"></div><button class="primary" id="characterDone">Use this look</button></div>
+  </div>
+</section></div>
+<div id="creatures" class="overlay"><section class="panel widepanel">
+  <div class="showhead"><h2>Creatures</h2><button id="compareMode">Compare models</button><button id="creatureBack">Back</button></div>
+  <div class="fieldGuide" id="singleGuide">
+   <div>
+    <h3 class="guideHeading">Sealable creatures</h3>
+    <div class="guideList"><button id="entry-hollow" data-note="Stalks isolated survivors and slips through walls when hidden."><canvas width="200" height="200" id="study-hollow"></canvas>The Hollow</button>
+<button id="entry-whisper" data-note="Follows noise and gives chase when you run."><canvas width="200" height="200" id="study-whisper"></canvas>The Whisper</button>
+<button id="entry-watcher" data-note="Moves only while a survivor is looking at it."><canvas width="200" height="200" id="study-watcher"></canvas>The Watcher</button>
+<button id="entry-mimic" data-note="Copies furniture and teammates. Its true form emerges when it hunts someone alone."><canvas width="200" height="200" id="study-mimic"></canvas>The Mimic</button>
+<button id="entry-crawler" data-note="Crosses ceilings and drops to attack at close range."><canvas width="200" height="200" id="study-crawler"></canvas>The Crawler</button></div>
+    <h3 class="guideHeading">Lesser threats <span id="discoveryCount"></span></h3>
+    <p class="hint" id="discoverHint">Encounter lesser threats in the mansion to reveal them here.</p>
+    <div class="guideList"><button id="entry-drifter" data-note="Follows fast movement and lunges toward loud voices." hidden><canvas width="200" height="200" id="study-drifter"></canvas>The Drifter</button>
+<button id="entry-rattle" data-note="Tracks sound through walls and strikes when you make noise nearby." hidden><canvas width="200" height="200" id="study-rattle"></canvas>The Rattle</button>
+<button id="entry-ember" data-note="Sees in darkness and attacks survivors who rely on shadows." hidden><canvas width="200" height="200" id="study-ember"></canvas>The Ember</button></div>
+   </div>
+   <div class="guideModel">
+    <canvas id="specimenCanvas" width="608" height="608" aria-label="Animated creature model. Drag to rotate."></canvas>
+    <h3 id="specimen"></h3><p class="hint" id="creatureNote"></p><p class="hint">Seal with <span id="sealTool"></span> · Drag to rotate</p>
+   </div>
+  </div>
+  <div id="comparison" hidden>
+   <div class="compareTools"><button id="modelMotion">Pause</button><button id="modelFront">Front view</button><button id="modelSide">Profile</button><label><input id="modelScale" type="checkbox"> Match scale</label><label>Zoom <input id="modelZoom" type="range" min=".72" max="2.3" step=".01" value="1"></label></div>
+   <div class="modelPair">
+    <section><div class="guideHeading" id="modelType0"></div><h3 id="modelName0"></h3><canvas width="640" height="640" id="compareCanvas0" aria-label="Drag to rotate both creature models"></canvas><nav id="choices0" aria-label="Left model"></nav></section>
+    <section><div class="guideHeading" id="modelType1"></div><h3 id="modelName1"></h3><canvas width="640" height="640" id="compareCanvas1" aria-label="Drag to rotate both creature models"></canvas><nav id="choices1" aria-label="Right model"></nav></section>
+   </div>
+   <p class="hint">Choose a creature on each side. Drag to rotate both models.</p>
+  </div>
+</section></div>
+<script>/*GAME_JS*/</script>
+</body>
+</html>
