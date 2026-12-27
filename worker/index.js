@@ -1,4 +1,6 @@
 const MAX=6, TTL=35000, LIFE=7200000;
+// GitHub project Pages share their owner origin; trust that exact HTTPS origin only.
+const PAGES_ORIGIN='https://garlicghostgames.github.io';
 const headers={'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'};
 const json=(v,status=200)=>new Response(JSON.stringify(v),{status,headers});
 const err=(s,status=400)=>json({error:s},status);
@@ -10,7 +12,6 @@ const parsed=s=>{try{return JSON.parse(s)}catch{return null}};
 async function api(req,env,path){
  if(req.method!=='POST')return err('POST required',405);
  if(Number(req.headers.get('content-length')||0)>85000)return err('Request too large',413);
- if(req.headers.get('origin')&&req.headers.get('origin')!==new URL(req.url).origin)return err('Origin not allowed',403);
  let b;try{const t=await req.text();if(t.length>85000)return err('Request too large',413);b=JSON.parse(t)}catch{return err('Invalid request')}
  if(!b||typeof b!=='object')return err('Invalid request');
  const db=env.DB, now=Date.now(), cutoff=now-TTL, build=[5,6,7,8,9,10,11,12,13,14,15,16,17].includes(b.build)?b.build:4;
@@ -72,7 +73,21 @@ async function api(req,env,path){
 }
 export default {async fetch(req,env){
  const p=new URL(req.url).pathname;
- if(p.startsWith('/api/')){try{return await api(req,env,p)}catch(e){console.error('room API error',e.message);return err('Room service unavailable. Try again.',503)}}
+ if(p.startsWith('/api/')){
+  const origin=req.headers.get('Origin');
+  const trustedPage=origin===PAGES_ORIGIN;
+  // Keep the same-origin/no-origin behavior for the hosted site, local developer server,
+  // and direct API calls; reject any other supplied Origin before touching room data.
+  const done=response=>{response.headers.append('Vary','Origin');if(trustedPage)response.headers.set('Access-Control-Allow-Origin',PAGES_ORIGIN);return response};
+  if(origin&&!trustedPage&&origin!==new URL(req.url).origin)return done(err('Origin not allowed',403));
+  if(trustedPage&&req.method==='OPTIONS'){
+   const requestedMethod=req.headers.get('Access-Control-Request-Method');
+   const requestedHeaders=(req.headers.get('Access-Control-Request-Headers')||'').split(',').map(h=>h.trim().toLowerCase()).filter(Boolean);
+   if(requestedMethod!=='POST'||requestedHeaders.some(h=>h!=='content-type'))return done(err('CORS preflight not allowed',403));
+   return done(new Response(null,{status:204,headers:{'Access-Control-Allow-Methods':'POST','Access-Control-Allow-Headers':'Content-Type','Access-Control-Max-Age':'600','Cache-Control':'no-store','Vary':'Access-Control-Request-Method, Access-Control-Request-Headers'}}));
+  }
+  try{return done(await api(req,env,p))}catch(e){console.error('room API error',e.message);return done(err('Room service unavailable. Try again.',503))}
+ }
  if(p==='/health')return json({ok:true,capacity:MAX});
  const sound=p.match(/^\/sound\/(ambient|actions|creatures)\.mp3$/);
  if(sound&&SOUNDS[sound[1]]&&(req.method==='GET'||req.method==='HEAD')){

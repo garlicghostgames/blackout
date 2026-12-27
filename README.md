@@ -50,6 +50,6 @@ The female adult torso revision uses explicitly CC0 adult MakeHuman shape target
 
 ## Public game and source checkout
 
-Play the internet multiplayer build at [Blackout](https://core-link-coop.arcanezinnia128.chatgpt.site/). The GitHub Pages entry in `docs/` links to this live build because GitHub Pages cannot run the Worker lobby and signaling API.
+Play the internet multiplayer build at [Blackout](https://blackout.arcanezinnia128.chatgpt.site/). The [GitHub Pages game](https://garlicghostgames.github.io/blackout/) runs the same browser client directly. It uses the hosted Worker only for lobby and signaling requests; WebRTC gameplay and proximity voice remain direct peer connections. The Worker accepts cross-origin requests from the exact GitHub Pages origin, with no cookies or credentials required. Run `npm run build:pages` to regenerate `docs/index.html` and its local sound assets before publishing to Pages.
 
 After cloning the source repository, run `npm run build` once to generate the ignored `dist/` folder before launching the local development server with `Start Blackout.cmd`. Local backup archives and generated build output are intentionally excluded from Git.

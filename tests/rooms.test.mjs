@@ -92,3 +92,45 @@ test('build 16 relay merges motion on matching revisions and resends changed or 
  assert.deepEqual(changed.state.items,snapshot.items);
  await call('leave',guest);await call('leave',host);
 });
+
+test('GitHub Pages exact-origin CORS permits only POST JSON preflight and authenticates mixed-origin peers',async()=>{
+ const page='https://garlicghostgames.github.io',site='https://blackout.arcanezinnia128.chatgpt.site';
+ const preflight=(origin,method='POST',requestHeaders='content-type')=>worker.fetch(new Request(site+'/api/sync',{method:'OPTIONS',headers:{Origin:origin,'Access-Control-Request-Method':method,'Access-Control-Request-Headers':requestHeaders}}),{DB:D1});
+ const allowed=await preflight(page);
+ assert.equal(allowed.status,204);assert.equal(allowed.headers.get('Access-Control-Allow-Origin'),page);
+ assert.equal(allowed.headers.get('Access-Control-Allow-Methods'),'POST');assert.equal(allowed.headers.get('Access-Control-Allow-Headers'),'Content-Type');
+ assert.equal(allowed.headers.get('Access-Control-Allow-Credentials'),null);assert.match(allowed.headers.get('Vary'),/Origin/i);
+ for(const origin of ['https://bad.example','https://garlicghostgames.github.io.evil.example','http://garlicghostgames.github.io','null']){
+  const denied=await preflight(origin);assert.equal(denied.status,403);assert.equal(denied.headers.get('Access-Control-Allow-Origin'),null);
+  const post=await worker.fetch(new Request(site+'/api/list',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:'{}'}),{DB:D1});
+  assert.equal(post.status,403);assert.equal(post.headers.get('Access-Control-Allow-Origin'),null);
+ }
+ assert.equal((await preflight(page,'GET')).status,403);assert.equal((await preflight(page,'POST','authorization')).status,403);
+ const request=async(action,origin,data={})=>{
+  const response=await worker.fetch(new Request(site+'/api/'+action,{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify({build:17,...data})}),{DB:D1});
+  assert.equal(response.headers.get('Access-Control-Allow-Origin'),origin===page?page:null);
+  assert.equal(response.headers.get('Access-Control-Allow-Credentials'),null);
+  assert.match(response.headers.get('Vary'),/Origin/i);
+  return [response.status,await response.json()];
+ };
+ const [created,host]=await request('create',page,{name:'Pages host',public:true});assert.equal(created,200);assert.equal(host.build,17);
+ try{
+  const [,list]=await request('list',page);assert.equal(list.rooms.some(room=>room.room===host.room),true);
+  const [joined,guest]=await request('join',site,{name:'Hosted browser',room:host.room});assert.equal(joined,200);
+  const offer=JSON.stringify({type:'offer',sdp:'v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n'});
+  const answer=JSON.stringify({type:'answer',sdp:'v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n'});
+  const [synced]=await request('sync',page,{...host,offers:{[guest.id]:offer},state:{round:101,revision:1,players:{}}});assert.equal(synced,200);
+  const [gs,guestState]=await request('sync',site,{...guest,answer,input:{f:1}});assert.equal(gs,200);
+  assert.equal(guestState.members.find(m=>m.id===guest.id).offer,offer);assert.equal(guestState.state.round,101);
+  const [,readAnswers]=await request('sync',page,host);
+  assert.equal(readAnswers.members.find(m=>m.id===guest.id).answer,answer);
+  assert.equal(readAnswers.members.some(m=>'token'in m),false);
+  assert.equal((await request('sync',page,{...guest,token:'invalid'}))[0],403);
+  assert.equal((await request('leave',site,guest))[0],200);
+ }finally{assert.equal((await request('leave',page,host))[0],200);}
+ const [,h]=await request('create',site,{name:'Hosted browser',public:false});
+ try{
+  const [joined,g]=await request('join',page,{room:h.room,name:'Pages guest'});assert.equal(joined,200);
+  assert.equal((await request('sync',page,g))[0],200);assert.equal((await request('leave',page,g))[0],200);
+ }finally{assert.equal((await request('leave',site,h))[0],200);}
+});

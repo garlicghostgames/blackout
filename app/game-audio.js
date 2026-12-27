@@ -23,7 +23,7 @@ const BlackoutAudio=(()=>{
   const available=typeof GAME_SOUND_TRACKS==='undefined'?[]:GAME_SOUND_TRACKS;
   await Promise.all(available.map(async name=>{
    try{
-    const res=await fetch('/sound/'+name+'.mp3');
+    const res=await fetch((typeof GAME_SOUND_BASE==='undefined'?'/sound/':GAME_SOUND_BASE)+name+'.mp3');
     if(res.ok&&res.headers.get('Content-Type')?.startsWith('audio/')){
      const decoded=await ctx.decodeAudioData(await res.arrayBuffer());
      if(context===ctx)buffers[name]=decoded;
